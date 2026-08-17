@@ -34,7 +34,7 @@ import { type FlushSentinel, USERDATA_TIMED_TRANSCRIPT } from '../types.js';
 import { Future, Task, toStream } from '../utils.js';
 import type { VAD } from '../vad.js';
 import { type AgentActivity, agentActivityStorage } from './agent_activity.js';
-import type { AgentSession, TurnDetectionMode } from './agent_session.js';
+import type { AgentSession, ExpressiveOptions, TurnDetectionMode } from './agent_session.js';
 import {
   type AgentCreateOptions,
   type AgentTaskCreateOptions,
@@ -141,6 +141,8 @@ export interface AgentUpdateOptions {
   llm?: LLM | RealtimeModel | LLMModels | null;
   /** New TTS model. Pass `null` to disable the agent TTS and override any session TTS. */
   tts?: TTS | TTSModelString | null;
+  /** Expressive TTS delivery. Pass `false` to override and disable the session setting. */
+  expressive?: boolean | ExpressiveOptions;
 }
 
 export interface AgentOptions<UserData> {
@@ -152,6 +154,8 @@ export interface AgentOptions<UserData> {
   vad?: VAD | null;
   llm?: LLM | RealtimeModel | LLMModels | null;
   tts?: TTS | TTSModelString | null;
+  /** Expressive TTS delivery. When set, overrides the session value for this agent. */
+  expressive?: boolean | ExpressiveOptions;
   turnHandling?: TurnHandlingOptions;
   toolHandling?: ToolHandlingOptions;
   minConsecutiveSpeechDelay?: number;
@@ -172,6 +176,8 @@ export class Agent<UserData = any> {
   _llm?: LLM | RealtimeModel | null;
   /** @internal */
   _tts?: TTS | null;
+  /** @internal */
+  _expressive?: boolean | ExpressiveOptions;
   private _turnHandling?: Partial<TurnHandlingOptions>;
 
   private _minConsecutiveSpeechDelay?: number;
@@ -206,6 +212,7 @@ export class Agent<UserData = any> {
     vad,
     llm,
     tts,
+    expressive,
     allowInterruptions,
     turnHandling,
     toolHandling,
@@ -265,6 +272,7 @@ export class Agent<UserData = any> {
 
     this._minConsecutiveSpeechDelay = minConsecutiveSpeechDelay;
     this._useTtsAlignedTranscript = useTtsAlignedTranscript;
+    this._expressive = expressive;
 
     this._agentActivity = undefined;
   }
@@ -283,6 +291,11 @@ export class Agent<UserData = any> {
 
   get tts(): TTS | undefined {
     return this._tts ?? undefined;
+  }
+
+  /** Expressive TTS delivery for this agent, or `undefined` to use the session value. */
+  get expressive(): boolean | ExpressiveOptions | undefined {
+    return this._expressive;
   }
 
   get useTtsAlignedTranscript(): boolean | undefined {
@@ -398,7 +411,7 @@ export class Agent<UserData = any> {
     await this._agentActivity.updateInstructions(instructions);
   }
 
-  async updateOptions(options: AgentUpdateOptions): Promise<void> {
+  async updateOptions(options: AgentUpdateOptions = {}): Promise<void> {
     const resolved: AgentUpdateOptions = { ...options };
     if (typeof resolved.stt === 'string') {
       resolved.stt = InferenceSTT.fromModelString(resolved.stt);
@@ -417,10 +430,12 @@ export class Agent<UserData = any> {
         this._llm = resolved.llm as LLM | RealtimeModel | null;
       }
       if (Object.hasOwn(resolved, 'tts')) this._tts = resolved.tts as TTS | null;
+      if (resolved.expressive !== undefined) this._expressive = resolved.expressive;
       return;
     }
 
     await this._agentActivity.updateModels(resolved);
+    if (resolved.expressive !== undefined) this._expressive = resolved.expressive;
   }
 
   // TODO(parity): Add when AgentConfigUpdate is ported to ChatContext.

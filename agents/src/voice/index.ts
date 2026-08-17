@@ -19,7 +19,11 @@ export * from './amd.js';
 export {
   AgentSession,
   type AgentSessionOptions,
+  type AgentSessionUpdateOptions,
   type AgentSessionUsage,
+  type ExpressiveOptions,
+  type NonverbalOptions,
+  type SpeechSteeringOptions,
   type VoiceOptions,
 } from './agent_session.js';
 export * from './avatar/index.js';

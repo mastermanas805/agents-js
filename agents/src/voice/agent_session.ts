@@ -123,6 +123,29 @@ export interface AgentSessionUsage {
   modelUsage: Array<Partial<ModelUsage>>;
 }
 
+export interface NonverbalOptions {
+  laughing?: boolean;
+  breathing?: boolean;
+  sighing?: boolean;
+  crying?: boolean;
+  vocalizing?: boolean;
+  mouthSounds?: boolean;
+  reflexSounds?: boolean;
+}
+
+export interface SpeechSteeringOptions {
+  disfluencies?: boolean;
+  nonverbalSounds?: boolean | NonverbalOptions;
+  pace?: 'slow' | 'normal' | 'fast';
+}
+
+/** Configuration for expressive TTS delivery. */
+export interface ExpressiveOptions {
+  speechSteering?: SpeechSteeringOptions;
+  ttsInstructionsTemplate?: string | Instructions;
+  ttsInstructionsAppend?: string;
+}
+
 /**
  * Granular control over which recording features are active.
  *
@@ -198,6 +221,7 @@ export const defaultAgentSessionOptions = {
   turnHandling: {},
   useTtsAlignedTranscript: true,
   ttsTextTransforms: ['filter_markdown', 'filter_emoji'],
+  expressive: false,
 } as const satisfies AgentSessionOptions;
 
 /** @deprecated {@link VoiceOptions} has been flattened onto to {@link AgentSessionOptions} */
@@ -256,6 +280,8 @@ export type AgentSessionOptions<UserData = UnknownUserData> = {
   vad?: VAD | null;
   llm?: LLM | RealtimeModel | LLMModels;
   tts?: TTS | TTSModelString;
+  /** Enable expressive TTS delivery. An agent-level value overrides this setting. */
+  expressive?: boolean | ExpressiveOptions;
   userData?: UserData;
   connOptions?: SessionConnectOptions;
   tools?: ToolContextLike<UserData>;
@@ -326,6 +352,8 @@ export type AgentSessionOptions<UserData = UnknownUserData> = {
 };
 
 export type AgentSessionUpdateOptions = {
+  /** Change expressive TTS delivery for subsequent replies. */
+  expressive?: boolean | ExpressiveOptions;
   /** Configuration updates for turn handling. */
   turnHandling?: {
     /**
@@ -369,6 +397,8 @@ export class AgentSession<
   stt?: STT;
   llm?: LLM | RealtimeModel;
   tts?: TTS;
+  /** @internal */
+  _expressive: boolean | ExpressiveOptions;
   turnDetection?: TurnDetectionMode;
 
   /** @deprecated use {@link sessionOptions } instead */
@@ -502,12 +532,14 @@ export class AgentSession<
       stt,
       llm,
       tts,
+      expressive = false,
       userData,
       connOptions,
       tools,
       toolHandling,
       ...resolvedSessionOptions
     } = opts;
+    this._expressive = expressive;
     // Merge user-provided connOptions with defaults
     this._connOptions = {
       sttConnOptions: { ...DEFAULT_API_CONNECT_OPTIONS, ...connOptions?.sttConnOptions },
@@ -1025,7 +1057,10 @@ export class AgentSession<
     this.activity.resumeReplyAuthorization();
   }
 
-  updateOptions(options: AgentSessionUpdateOptions): void {
+  updateOptions(options: AgentSessionUpdateOptions = {}): void {
+    if (options.expressive !== undefined) {
+      this._expressive = options.expressive;
+    }
     if (options.keyterms !== undefined) {
       this._keytermDetector.setStaticKeyterms(options.keyterms);
     }

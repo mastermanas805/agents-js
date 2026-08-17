@@ -17,6 +17,7 @@ import {
 import type { InterruptionDetectionError } from '../inference/interruption/errors.js';
 import { AdaptiveInterruptionDetector } from '../inference/interruption/interruption_detector.js';
 import type { OverlappingSpeechEvent } from '../inference/interruption/types.js';
+import { TTS as InferenceTTS } from '../inference/tts.js';
 import {
   AgentConfigUpdate,
   type ChatContext,
@@ -92,7 +93,11 @@ import {
   _setActivityTaskInfo,
   speechHandleStorage,
 } from './agent.js';
-import { type AgentSession, type TurnDetectionMode } from './agent_session.js';
+import {
+  type AgentSession,
+  type ExpressiveOptions,
+  type TurnDetectionMode,
+} from './agent_session.js';
 import {
   AudioRecognition,
   type EndOfTurnInfo,
@@ -795,6 +800,24 @@ export class AgentActivity implements RecognitionHooks {
 
   get tts(): TTS | undefined {
     return this.agent._tts !== undefined ? this.agent._tts ?? undefined : this.agentSession.tts;
+  }
+
+  /** @internal Resolve the agent-over-session expressive setting for the current turn. */
+  _resolveExpressiveOptions(): ExpressiveOptions | undefined {
+    if (!(this.tts instanceof InferenceTTS)) return undefined;
+
+    const provider = this.tts.model.split('/')[0];
+    if (
+      !['cartesia', 'elevenlabs', 'fishaudio', 'inworld', 'xai'].includes(provider ?? '') ||
+      (provider === 'inworld' && !this.tts.model.includes('tts-2'))
+    ) {
+      return undefined;
+    }
+
+    const expressive =
+      this.agent.expressive !== undefined ? this.agent.expressive : this.agentSession._expressive;
+    if (expressive === false) return undefined;
+    return expressive === true ? {} : expressive;
   }
 
   get tools(): ToolContext {
