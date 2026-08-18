@@ -6,6 +6,7 @@ import type { AgentSession } from '../voice/agent_session.js';
 import { SpeechHandle } from '../voice/speech_handle.js';
 import {
   createCallerHangupSpeech,
+  createGreetingSpeech,
   createWarmTransferTask,
   resolveHumanAgentRoomName,
 } from './warm_transfer.js';
@@ -53,6 +54,37 @@ function createSession() {
 
   return { session, say, sayHandle, generateReply, generatedHandle };
 }
+
+describe('createGreetingSpeech', () => {
+  it('does nothing when no greeting is configured', () => {
+    const { session, say, generateReply } = createSession();
+
+    expect(createGreetingSpeech(session, undefined)).toBeUndefined();
+    expect(say).not.toHaveBeenCalled();
+    expect(generateReply).not.toHaveBeenCalled();
+  });
+
+  it('speaks literal text in the consultation context', () => {
+    const { session, say, sayHandle, generateReply } = createSession();
+
+    expect(createGreetingSpeech(session, 'Hello, I am calling about a customer transfer.')).toBe(
+      sayHandle,
+    );
+    expect(say).toHaveBeenCalledWith('Hello, I am calling about a customer transfer.');
+    expect(generateReply).not.toHaveBeenCalled();
+  });
+
+  it('uses a lazy factory to create any speech handle', () => {
+    const { session, say, generateReply } = createSession();
+    const customHandle = completedSpeechHandle();
+    const factory = vi.fn(() => customHandle);
+
+    expect(createGreetingSpeech(session, factory)).toBe(customHandle);
+    expect(factory).toHaveBeenCalledWith(session);
+    expect(say).not.toHaveBeenCalled();
+    expect(generateReply).not.toHaveBeenCalled();
+  });
+});
 
 describe('createCallerHangupSpeech', () => {
   it('speaks literal text without generating a reply', () => {
