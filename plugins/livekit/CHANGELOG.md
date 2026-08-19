@@ -1,5 +1,12 @@
 # @livekit/agents-plugin-livekit
 
+## 1.6.5
+
+### Patch Changes
+
+- Updated dependencies [[`b0ef4dd`](https://github.com/livekit/agents-js/commit/b0ef4dde6f2eac035ada04fbf04871330ce67c06)]:
+  - @livekit/agents@1.6.5
+
 ## 1.6.4
 
 ### Patch Changes

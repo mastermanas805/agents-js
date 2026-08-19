@@ -1,5 +1,11 @@
 # @livekit/agents
 
+## 1.6.5
+
+### Patch Changes
+
+- Require local inference 0.2.7. - [#2303](https://github.com/livekit/agents-js/pull/2303) ([@chenghao-mou](https://github.com/chenghao-mou))
+
 ## 1.6.4
 
 ### Patch Changes
